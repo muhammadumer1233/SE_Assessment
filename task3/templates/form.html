@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}New entry – Nikahnama Registry{% endblock %}
+
+{% macro err(name) -%}
+  {% if errors.get(name) %}<small class="error" role="alert">{{ errors[name] }}</small>{% endif %}
+{%- endmacro %}
+
+{% macro field(name, label, type="text", required=True, hint="", attrs="", wide=False) -%}
+<div class="field{% if errors.get(name) %} has-error{% endif %}{% if wide %} wide{% endif %}">
+  <label for="{{ name }}">{{ label }}{% if required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ v.get(name, '') }}"
+         {% if required %}required{% endif %} {{ attrs|safe }}>
+  {% if hint %}<small class="hint">{{ hint }}</small>{% endif %}
+  {{ err(name) }}
+</div>
+{%- endmacro %}
+
+{% macro select(name, label, options, required=True, placeholder="Choose…") -%}
+<div class="field{% if errors.get(name) %} has-error{% endif %}">
+  <label for="{{ name }}">{{ label }}{% if required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+  <select id="{{ name }}" name="{{ name }}" {% if required %}required{% endif %}>
+    <option value="">{{ placeholder }}</option>
+    {% for key, text in options.items() %}
+      <option value="{{ key }}" {% if v.get(name) == key %}selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {{ err(name) }}
+</div>
+{%- endmacro %}
+
+{% macro radios(name, label, options) -%}
+<fieldset class="field radios{% if errors.get(name) %} has-error{% endif %}">
+  <legend>{{ label }} <span class="req" aria-hidden="true">*</span></legend>
+  {% for key, text in options %}
+    <label class="radio"><input type="radio" name="{{ name }}" value="{{ key }}" required
+      {% if v.get(name) == key %}checked{% endif %}> {{ text }}</label>
+  {% endfor %}
+  {{ err(name) }}
+</fieldset>
+{%- endmacro %}
+
+{% macro cnic(name, label) -%}
+  {{ field(name, label, hint="13 digits, dashes optional", attrs='inputmode="numeric" pattern="\\d{5}-?\\d{7}-?\\d" maxlength="15" placeholder="35202-1234567-1"') }}
+{%- endmacro %}
+
+{% macro person(prefix, label, gender=False) -%}
+  {{ field(prefix ~ "_full_name", label ~ "'s full name") }}
+  {{ field(prefix ~ "_father_name", "Father's name") }}
+  {{ cnic(prefix ~ "_cnic", "CNIC") }}
+  {{ field(prefix ~ "_dob", "Date of birth", type="date", attrs='min="1900-01-01" max="' ~ today ~ '" data-dob') }}
+  {% if gender %}{{ select(prefix ~ "_gender", "Gender", GENDERS) }}{% endif %}
+{%- endmacro %}
+
+{% macro sect(id, title, desc, clause="") -%}
+<section class="sect step-panel" id="{{ id }}" aria-labelledby="{{ id }}-h">
+  <header class="sect-head">
+    <h2 id="{{ id }}-h" tabindex="-1">{{ title }}</h2>
+    <p>{{ desc }}{% if clause %} <span class="clause">{{ clause }}</span>{% endif %}</p>
+  </header>
+  <div class="sect-body">{{ caller() }}</div>
+</section>
+{%- endmacro %}
+
+{# steps as id, label and icon path #}
+{% set STEPS = [
+  ("s-registration", "Registration", '<path d="M4 20h16M5 20V10l7-5 7 5v10"/><path d="M9.5 20v-5h5v5"/>'),
+  ("s-marriage", "Marriage", '<circle cx="9.5" cy="13" r="5"/><circle cx="14.5" cy="13" r="5"/><path d="m10 4 2 2.5L14 4"/>'),
+  ("s-bride", "Bride", '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>'),
+  ("s-groom", "Groom", '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>'),
+  ("s-witnesses", "Witnesses", '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3 19c.6-3 2.8-4.6 5.5-4.6S13.4 16 14 19M14.5 14.6c2.6-.4 5.6.8 6.3 4.4"/>'),
+  ("s-mahr", "Mahr", '<ellipse cx="12" cy="7" rx="6.5" ry="2.8"/><path d="M5.5 7v5c0 1.5 2.9 2.8 6.5 2.8s6.5-1.3 6.5-2.8V7M5.5 12v5c0 1.5 2.9 2.8 6.5 2.8s6.5-1.3 6.5-2.8v-5"/>'),
+  ("s-conditions", "Conditions", '<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="m8.5 9 1.6 1.6L13 7.7M8.5 15h7"/>'),
+] %}
+
+{% block content %}
+<div class="wizard">
+<header class="page-head">
+  <div>
+    <h1>New Nikahnama entry</h1>
+    <p class="lede">Copy each clause from the paper Nikahnama. Fields marked <span class="req">*</span> are required.</p>
+  </div>
+</header>
+
+{% if errors %}
+<div class="notice bad" role="alert">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.1"/></svg>
+  <div>
+    <strong>{{ errors|length }} thing{{ "" if errors|length == 1 else "s" }} to fix before this can be saved.</strong>
+    {% if errors.get("_form") %}<p>{{ errors["_form"] }}</p>{% else %}<p>Each one is marked in red below.</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('create') }}" id="entry" novalidate>
+<div class="wiz-body">
+  <ol class="steps" aria-label="Steps">
+    {% for id, label, icon in STEPS %}
+    <li>
+      <a class="step" href="#{{ id }}" data-step="{{ id }}">
+        <span class="dot" aria-hidden="true">
+          <svg class="tick" viewBox="0 0 24 24"><path d="m7 12.5 3.2 3.2L17 9"/></svg>
+        </span>
+        <span class="step-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true">{{ icon|safe }}</svg>
+          {{ label }}<span class="sr-only step-state"></span>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div class="wiz-panels">
+
+  {% call sect("s-registration", "Registration", "Where and by whom this marriage is registered.", "Clauses 24–25") %}
+    <div class="row">
+      <div class="field{% if errors.get('province') %} has-error{% endif %}">
+        <label for="province">Province <span class="req">*</span></label>
+        <select id="province" name="province" required>
+          <option value="">Choose…</option>
+          {% for key, name in provinces %}
+            <option value="{{ key }}" {% if v.get('province') == key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+        {{ err("province") }}
+      </div>
+      <div class="field{% if errors.get('district_id') %} has-error{% endif %}">
+        <label for="district_id">District <span class="req">*</span></label>
+        <select id="district_id" name="district_id" required {% if not districts %}disabled{% endif %}>
+          <option value="">{{ "Choose…" if districts else "Choose a province first" }}</option>
+          {% for d in districts %}
+            <option value="{{ d.id }}" {% if v.get('district_id') == d.id|string %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+        {{ err("district_id") }}
+      </div>
+    </div>
+    <div class="row">
+      <div class="field wide{% if errors.get('union_council_id') %} has-error{% endif %}">
+        <label for="union_council_id">Union council <span class="req">*</span></label>
+        <select id="union_council_id" name="union_council_id" required {% if not ucs %}disabled{% endif %}>
+          <option value="">{{ "Type to search…" if ucs else "Choose a district first" }}</option>
+          {% for uc in ucs %}
+            <option value="{{ uc.id }}" {% if v.get('union_council_id') == uc.id|string %}selected{% endif %}>{{ uc.name }} ({{ uc.uc_code }})</option>
+          {% endfor %}
+        </select>
+        {{ err("union_council_id") }}
+      </div>
+      <div class="field{% if errors.get('registrar_id') %} has-error{% endif %}">
+        <label for="registrar_id">Registrar <span class="req">*</span></label>
+        <select id="registrar_id" name="registrar_id" required {% if not registrars %}disabled{% endif %}>
+          <option value="">{{ "Choose…" if registrars else ("No registrar licensed for this union council yet" if v.get('union_council_id') else "Choose a union council first") }}</option>
+          {% for r in registrars %}
+            <option value="{{ r.id }}" {% if v.get('registrar_id') == r.id|string %}selected{% endif %}>{{ r.full_name }} ({{ r.license_no }})</option>
+          {% endfor %}
+        </select>
+        {{ err("registrar_id") }}
+      </div>
+    </div>
+    <div class="row">
+      {{ field("registration_no", "Registration no.", attrs='maxlength="50" placeholder="LHR-2026-0001"') }}
+      {{ field("registration_date", "Registration date", type="date", attrs='min="1900-01-01" max="' ~ today ~ '"') }}
+      {{ field("registration_fee", "Fee (Rs)", type="number", attrs='min="0" step="0.01" inputmode="decimal"') }}
+    </div>
+  {% endcall %}
+
+  {% call sect("s-marriage", "Marriage", "When and where the nikah took place, and who performed it.", "Clauses 1, 12, 23") %}
+    <div class="row">
+      {{ field("marriage_date", "Marriage date", type="date", attrs='min="1900-01-01" max="' ~ today ~ '"') }}
+      {{ field("nikah_khawan_name", "Nikah khawan") }}
+    </div>
+    <div class="row">{{ field("place_of_marriage", "Place of marriage", attrs='maxlength="300"', wide=True) }}</div>
+  {% endcall %}
+
+  {% call sect("s-bride", "Bride", "As written on her CNIC. Her age on the marriage date is worked out for you.", "Clauses 2–6") %}
+    <div class="row">{{ person("bride", "Bride") }}</div>
+    <div class="row">
+      {{ select("bride_marital_status", "Marital status", MARITAL_STATUS) }}
+      {{ field("bride_address", "Address", required=False, attrs='maxlength="300"', wide=True) }}
+    </div>
+    <p class="age" data-age-for="bride_dob"></p>
+  {% endcall %}
+
+  {% call sect("s-groom", "Groom", "As written on his CNIC, and whether he already has a wife.", "Clauses 2–3, 21–22") %}
+    <div class="row">{{ person("groom", "Groom") }}</div>
+    <div class="row">{{ field("groom_address", "Address", required=False, attrs='maxlength="300"', wide=True) }}</div>
+    <p class="age" data-age-for="groom_dob"></p>
+    <div class="row">{{ radios("groom_already_married", "Already married?", [("no", "No"), ("yes", "Yes")]) }}</div>
+    <div class="row subtle" id="permission-block">
+      {{ radios("second_marriage_permission", "Arbitration council permission?", [("yes", "Yes"), ("no", "No")]) }}
+      {{ field("permission_reference", "Permission reference", required=False, attrs='maxlength="100"') }}
+    </div>
+  {% endcall %}
+
+  {% call sect("s-witnesses", "Witnesses", "The two witnesses to the nikah, one from each side.", "Clause 11") %}
+    {% for i in [1, 2] %}
+      <h3>Witness {{ i }}</h3>
+      <div class="row">
+        {{ person("w" ~ i, "Witness " ~ i, gender=True) }}
+        {{ select("w" ~ i ~ "_side", "Side", SIDES) }}
+      </div>
+    {% endfor %}
+  {% endcall %}
+
+  {% call sect("s-mahr", "Mahr", "The total, how much was paid at the nikah, and what it is made of. The items must add up to the total.", "Clauses 13–17") %}
+    <div class="row">
+      {{ field("mahr_total", "Total mahr (Rs)", type="number", attrs='min="0.01" step="0.01" inputmode="decimal"') }}
+      {{ field("mahr_paid", "Paid at marriage (Rs)", type="number", attrs='min="0" step="0.01" inputmode="decimal"') }}
+    </div>
+    <div class="row">
+      <div class="field">
+        <span class="label" id="mahr_deferred_label">Deferred (Rs)</span>
+        <output id="mahr_deferred" class="calc" aria-labelledby="mahr_deferred_label">—</output>
+        <small class="hint">Total minus paid</small>
+      </div>
+      {{ select("deferred_terms", "Deferred mahr is due", DEFERRED_TERMS, required=False, placeholder="—") }}
+    </div>
+
+    <h3>What the mahr is made of</h3>
+    {% if errors.get('mahr_items') %}<p class="error" role="alert">{{ errors['mahr_items'] }}</p>{% endif %}
+    <div class="table-wrap">
+    <table class="items">
+      <thead><tr><th>Type</th><th>Description</th><th>Value (Rs)</th><th>Gold (tola)</th><th>Property details</th><th><span class="sr-only">Remove</span></th></tr></thead>
+      <tbody id="item-rows">
+      {% for it in items %}{% set i = loop.index0 %}
+        <tr class="item-row">
+          <td><select name="item_type" aria-label="Item type">
+                <option value="">Choose…</option>
+                {% for k, t in ITEM_TYPES.items() %}<option value="{{ k }}" {% if it.item_type == k %}selected{% endif %}>{{ t }}</option>{% endfor %}
+              </select>{{ err("item_type_" ~ i) }}</td>
+          <td><input name="item_description" value="{{ it.item_description }}" maxlength="300" aria-label="Description">{{ err("item_description_" ~ i) }}</td>
+          <td><input name="item_value" type="number" min="0" step="0.01" value="{{ it.item_value }}" aria-label="Value in rupees" class="item-value">{{ err("item_value_" ~ i) }}</td>
+          <td><input name="item_gold_tola" type="number" min="0.001" step="0.001" value="{{ it.item_gold_tola }}" aria-label="Gold in tola" class="only-gold">{{ err("item_gold_tola_" ~ i) }}</td>
+          <td><input name="item_property_details" value="{{ it.item_property_details }}" aria-label="Property details" class="only-property">{{ err("item_property_details_" ~ i) }}</td>
+          <td><button type="button" class="icon-btn remove-item" aria-label="Remove item">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/></svg></button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="items-foot">
+      <button type="button" class="pill" id="add-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>Add item</button>
+      <span id="items-sum"></span>
+    </div>
+
+    <div class="row">
+      <div class="field wide">
+        <label for="special_conditions">Special conditions</label>
+        <textarea id="special_conditions" name="special_conditions" rows="2" maxlength="2000">{{ v.get('special_conditions', '') }}</textarea>
+        {{ err("special_conditions") }}
+      </div>
+    </div>
+  {% endcall %}
+
+  {% call sect("s-conditions", "Conditions", "On the paper form a condition that was not agreed is crossed out.", "Clauses 18–20") %}
+    {% for clause, ctype, label in CONDITIONS %}
+      <div class="row condition">
+        {{ radios("cond_" ~ clause ~ "_granted", label, [("yes", "Granted"), ("no", "Crossed out")]) }}
+        {{ field("cond_" ~ clause ~ "_details", "Details", required=False, wide=True) }}
+      </div>
+    {% endfor %}
+  {% endcall %}
+
+  </div>
+</div>
+
+  <footer class="wiz-foot">
+    <span class="step-count" id="step-count" aria-live="polite"></span>
+    <div class="wiz-actions">
+      <a href="{{ url_for('index') }}" class="text-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>Cancel</a>
+      <button type="button" class="pill" id="step-back" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Back</button>
+      <button type="button" class="btn" id="step-next" hidden>Next
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+      <button type="submit" class="btn" id="step-save">Save record</button>
+    </div>
+  </footer>
+</form>
+</div>
+
+<template id="item-template">
+  <tr class="item-row">
+    <td><select name="item_type" aria-label="Item type"><option value="">Choose…</option>
+      {% for k, t in ITEM_TYPES.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></td>
+    <td><input name="item_description" maxlength="300" aria-label="Description"></td>
+    <td><input name="item_value" type="number" min="0" step="0.01" aria-label="Value" class="item-value"></td>
+    <td><input name="item_gold_tola" type="number" min="0.001" step="0.001" aria-label="Gold in tola" class="only-gold"></td>
+    <td><input name="item_property_details" aria-label="Property details" class="only-property"></td>
+    <td><button type="button" class="icon-btn remove-item" aria-label="Remove item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/></svg></button></td>
+  </tr>
+</template>
+
+<script src="{{ url_for('static', filename='form.js') }}"></script>
+{% endblock %}

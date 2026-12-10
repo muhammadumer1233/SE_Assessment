@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ n.registration_no }} – Nikahnama Registry{% endblock %}
+
+{% macro sect(title, desc) -%}
+<section class="sect">
+  <header class="sect-head"><h2>{{ title }}</h2><p>{{ desc }}</p></header>
+  <div class="sect-body">{{ caller() }}</div>
+</section>
+{%- endmacro %}
+{% macro cnic(c) %}<span class="tnum">{{ c[:5] }}-{{ c[5:12] }}-{{ c[12] }}</span>{% endmacro %}
+
+{% block content %}
+<a class="back" href="{{ url_for('index') }}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>All records</a>
+
+<header class="page-head">
+  <div>
+    <h1>{{ bride.full_name }} &amp; {{ groom.full_name }}</h1>
+    <p class="lede"><span class="tnum">{{ n.registration_no }}</span> · married {{ n.marriage_date }} · {{ n.uc_name }}, {{ n.district }}</p>
+  </div>
+</header>
+
+{% call sect("Registration", "Registered by " ~ n.registrar_name ~ ".") %}
+  <dl class="facts">
+    <div><dt>Union council</dt><dd>{{ n.uc_name }} <span class="muted">{{ n.uc_code }}</span></dd></div>
+    <div><dt>District</dt><dd>{{ n.district }}, {{ n.province }}</dd></div>
+    <div><dt>Registrar</dt><dd>{{ n.registrar_name }} <span class="muted">{{ n.license_no }}</span></dd></div>
+    <div><dt>Registration date</dt><dd class="tnum">{{ n.registration_date }}</dd></div>
+    <div><dt>Fee</dt><dd class="tnum">{{ n.registration_fee|pkr }}</dd></div>
+  </dl>
+{% endcall %}
+
+{% call sect("Marriage", "Clauses 1, 12 and 23.") %}
+  <dl class="facts">
+    <div><dt>Date</dt><dd class="tnum">{{ n.marriage_date }}</dd></div>
+    <div><dt>Place</dt><dd>{{ n.place_of_marriage }}</dd></div>
+    <div><dt>Nikah khawan</dt><dd>{{ n.nikah_khawan_name }}</dd></div>
+  </dl>
+{% endcall %}
+
+{% for label, p, age in [("Bride", bride, n.bride_age), ("Groom", groom, n.groom_age)] %}
+  {% call sect(label, "Age " ~ age ~ " on the marriage date.") %}
+    <dl class="facts">
+      <div><dt>Name</dt><dd>{{ p.full_name }}</dd></div>
+      <div><dt>Father</dt><dd>{{ p.father_name }}</dd></div>
+      <div><dt>CNIC</dt><dd>{{ cnic(p.cnic) }}</dd></div>
+      <div><dt>Date of birth</dt><dd class="tnum">{{ p.date_of_birth }}</dd></div>
+      <div class="span"><dt>Address</dt><dd>{{ p.address or "—" }}</dd></div>
+      {% if label == "Bride" %}
+        <div><dt>Marital status</dt><dd>{{ MARITAL_STATUS[n.bride_marital_status] }}</dd></div>
+      {% else %}
+        <div><dt>Already married</dt><dd>{{ "Yes" if n.groom_already_married else "No" }}</dd></div>
+        {% if n.groom_already_married %}
+        <div><dt>Arbitration council permission</dt><dd>{{ "Yes" if n.second_marriage_permission else "No" }}{% if n.permission_reference %} <span class="muted">{{ n.permission_reference }}</span>{% endif %}</dd></div>
+        {% endif %}
+      {% endif %}
+    </dl>
+  {% endcall %}
+{% endfor %}
+
+{% call sect("Witnesses", "Clause 11.") %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Name</th><th>Father</th><th>CNIC</th><th>Side</th></tr></thead>
+    <tbody>
+    {% for p in parties %}
+      <tr><td>{{ p.full_name }}</td><td>{{ p.father_name }}</td><td>{{ cnic(p.cnic) }}</td><td>{{ SIDES[p.side] }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endcall %}
+
+{% if mahr %}
+{% call sect("Mahr", "Clauses 13–17.") %}
+  {% set share = (mahr.deferred_amount / mahr.total_amount) if mahr.total_amount else 0 %}
+  <div class="mahr-split" role="img" aria-label="{{ (100 - share * 100)|round|int }}% paid at marriage, {{ (share * 100)|round|int }}% deferred">
+    <div class="paid" style="flex: {{ 1 - share }}"></div><div class="deferred" style="flex: {{ share }}"></div>
+  </div>
+  <dl class="facts">
+    <div><dt>Total</dt><dd class="tnum strong">{{ mahr.total_amount|pkr }}</dd></div>
+    <div><dt><span class="key paid"></span>Paid at marriage</dt><dd class="tnum">{{ mahr.paid_at_marriage|pkr }}</dd></div>
+    <div><dt><span class="key deferred"></span>Deferred</dt><dd class="tnum">{{ mahr.deferred_amount|pkr }}{% if mahr.deferred_terms %} <span class="muted">{{ DEFERRED_TERMS[mahr.deferred_terms]|lower }}</span>{% endif %}</dd></div>
+    {% if mahr.special_conditions %}<div class="span"><dt>Special conditions</dt><dd>{{ mahr.special_conditions }}</dd></div>{% endif %}
+  </dl>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Type</th><th>Description</th><th>Detail</th><th class="num">Value</th></tr></thead>
+    <tbody>
+    {% for it in items %}
+      <tr><td>{{ ITEM_TYPES[it.item_type] }}</td><td>{{ it.description or "—" }}</td>
+          <td class="muted">{% if it.gold_tola %}{{ it.gold_tola }} tola{% elif it.property_details %}{{ it.property_details }}{% else %}—{% endif %}</td>
+          <td class="num">{{ it.value_pkr|pkr }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endcall %}
+{% endif %}
+
+{% call sect("Conditions", "Clauses 18–20. A crossed-out condition was not agreed.") %}
+  <ul class="conds">
+  {% for c in conds %}
+    <li>
+      {% if c.granted %}<span class="tag yes">Granted</span>{% else %}<span class="tag no">Crossed out</span>{% endif %}
+      <span><strong>Clause {{ c.clause_no }}</strong> · {{ c.condition_type.replace("_", " ")|capitalize }}{% if c.details %}<br><span class="muted">{{ c.details }}</span>{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ul>
+{% endcall %}
+{% endblock %}

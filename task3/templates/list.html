@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Records – Nikahnama Registry{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Records</h1>
+    <p class="lede">Every registered nikahnama, newest marriage first.</p>
+  </div>
+  <a class="btn" href="{{ url_for('new') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>New entry
+  </a>
+</header>
+
+<div class="toolbar">
+  <form class="search" method="get" action="{{ url_for('index') }}" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+    <input type="search" name="q" value="{{ q }}" placeholder="Search name, CNIC, reg. no. or union council" aria-label="Search records">
+  </form>
+  <p class="muted">
+    {% if q %}{{ matched }} match{{ "" if matched == 1 else "es" }} for “{{ q }}” · <a href="{{ url_for('index') }}">Clear</a>
+    {% else %}{{ matched }} record{{ "" if matched == 1 else "s" }}{% endif %}
+  </p>
+</div>
+
+{% if rows %}
+<div class="table-wrap">
+<table class="data">
+  <thead>
+    <tr><th>Reg. no.</th><th>Bride</th><th>Groom</th><th>Marriage</th><th>Registered</th><th>Union council</th><th class="num">Mahr</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a class="row-link mono-num" href="{{ url_for('record', nid=r.id) }}">{{ r.registration_no }}</a></td>
+      <td>{{ r.bride }}</td><td>{{ r.groom }}</td>
+      <td class="mono-num">{{ r.marriage_date }}</td><td class="mono-num muted">{{ r.registration_date }}</td>
+      <td>{{ r.uc }} <span class="muted small">{{ r.uc_code }}</span></td>
+      <td class="num">{{ r.total_amount|pkr }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% set args = {"q": q} if q else {} %}
+  {% if page > 1 %}<a class="pill" href="{{ url_for('index', page=page - 1, **args) }}" aria-label="Previous page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></a>{% endif %}
+  <span>Page <strong>{{ page }}</strong> of {{ pages }}</span>
+  {% if page < pages %}<a class="pill" href="{{ url_for('index', page=page + 1, **args) }}" aria-label="Next page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></a>{% endif %}
+</nav>
+{% endif %}
+{% elif q %}
+<div class="empty">
+  <h2>No records match “{{ q }}”</h2>
+  <p>Check the spelling, or search by CNIC or registration number instead. <a href="{{ url_for('index') }}">Show all records</a></p>
+</div>
+{% else %}
+<div class="empty">
+  <h2>No records yet</h2>
+  <p>Register the first nikahnama, or run <code>generate_synthetic.py</code> to load sample data.</p>
+  <a class="btn" href="{{ url_for('new') }}">New entry</a>
+</div>
+{% endif %}
+{% endblock %}

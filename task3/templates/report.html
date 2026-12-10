@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Mahr report – Nikahnama Registry{% endblock %}
+
+{% macro bars(c, title, desc, tip_label) -%}
+<figure class="chart">
+  <figcaption><h2>{{ title }}</h2><p>{{ desc }}</p></figcaption>
+  <svg viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-label="{{ title }}: {% for b in c.bars %}{{ b.key }} {{ b.label_value }}{{ ', ' if not loop.last }}{% endfor %}">
+    {% for g in c.grid %}
+      <line class="grid" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/>
+      <text class="tick" x="{{ c.left - 10 }}" y="{{ g.y + 4 }}" text-anchor="end">{{ g.label }}</text>
+    {% endfor %}
+    {% for b in c.bars %}
+      <g class="bar" tabindex="0" data-tip-title="{{ b.key }}" data-tip-value="{{ tip_label }} {{ b.label_value }}" data-tip-n="{{ b.n }} record{{ '' if b.n == 1 else 's' }}">
+        <rect class="hit" x="{{ b.slot_x }}" y="{{ c.top }}" width="{{ b.slot_w }}" height="{{ c.plot_h + 34 }}"/>
+        <path d="{{ b.path }}"/>
+        <text class="year" x="{{ b.cx }}" y="{{ c.base_y + 18 }}" text-anchor="middle">{{ b.key }}</text>
+        <text class="n" x="{{ b.cx }}" y="{{ c.base_y + 32 }}" text-anchor="middle">n={{ b.n }}</text>
+      </g>
+    {% endfor %}
+    <line class="axis" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ c.base_y }}" y2="{{ c.base_y }}"/>
+  </svg>
+</figure>
+{%- endmacro %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Mahr report</h1>
+    <p class="lede">Median mahr and the share of it that is deferred, by district and year of marriage.</p>
+  </div>
+  <form method="get" class="filter">
+    <label for="district">District</label>
+    <select id="district" name="district" onchange="this.form.submit()">
+      <option value="">All districts</option>
+      {% for d in districts %}<option value="{{ d.id }}" {% if sel == d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select>
+    <noscript><button class="pill" type="submit">Apply</button></noscript>
+  </form>
+</header>
+
+{% if overall.n %}
+<section class="stats" aria-label="Totals">
+  <div><span class="stat-label">Marriages</span><span class="stat-value">{{ "{:,}".format(overall.n) }}</span></div>
+  <div><span class="stat-label">Median mahr</span><span class="stat-value">{{ overall.median|pkr }}</span></div>
+  <div><span class="stat-label">Deferred share</span><span class="stat-value">{{ "%.1f"|format(overall.deferred_share * 100) }}%</span>
+    <span class="meter" aria-hidden="true"><span style="width: {{ overall.deferred_share * 100 }}%"></span></span></div>
+</section>
+
+<div class="charts">
+  {{ bars(median_chart, "Median mahr by year", "Middle value of the total mahr agreed, all selected districts.", "Median") }}
+  {{ bars(share_chart, "Share of mahr deferred", "Deferred mahr as a share of all mahr agreed that year.", "Deferred") }}
+</div>
+<div class="tip" id="tip" role="status" hidden></div>
+
+<section class="report-table">
+  <h2>By district and year</h2>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>District</th><th>Year</th><th class="num">Marriages</th><th class="num">Median mahr</th><th class="num">Deferred share</th></tr></thead>
+    <tbody>
+    {% for r in table %}
+      <tr>
+        <td>{{ r.district }} <span class="muted small">{{ r.province }}</span></td>
+        <td class="tnum">{{ r.year }}</td>
+        <td class="num">{{ r.n }}</td>
+        <td class="num">{{ r.median|pkr }}</td>
+        <td class="num"><span class="share"><span class="meter" aria-hidden="true"><span style="width: {{ r.deferred_share * 100 }}%"></span></span>{{ "%.1f"|format(r.deferred_share * 100) }}%</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+<div class="empty"><h2>Nothing to report yet</h2><p>Register a nikahnama and its mahr will show up here.</p></div>
+{% endif %}
+
+<script>
+  // Hover / focus tooltip for the bars. The table above shows the same numbers.
+  (function () {
+    const tip = document.getElementById("tip");
+    if (!tip) return;
+    function show(g, x, y) {
+      tip.innerHTML = "";
+      const t = document.createElement("strong"); t.textContent = g.dataset.tipTitle;
+      const v = document.createElement("span"); v.textContent = g.dataset.tipValue;
+      const n = document.createElement("small"); n.textContent = g.dataset.tipN;
+      tip.append(t, v, n);
+      tip.hidden = false;
+      tip.style.left = Math.min(x + 14, window.innerWidth - tip.offsetWidth - 12) + "px";
+      tip.style.top = (y - tip.offsetHeight - 12) + "px";
+    }
+    document.querySelectorAll(".chart .bar").forEach((g) => {
+      g.addEventListener("mousemove", (e) => show(g, e.clientX, e.clientY));
+      g.addEventListener("mouseleave", () => (tip.hidden = true));
+      g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); show(g, r.left + r.width / 2, r.top + 40); });
+      g.addEventListener("blur", () => (tip.hidden = true));
+    });
+  })();
+</script>
+{% endblock %}
