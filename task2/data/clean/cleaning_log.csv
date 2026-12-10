@@ -1,0 +1,16 @@
+source,problem,rows,action
+orders,platform in mixed case (APP / WEB),40,changed to lower case: app / web
+orders,duplicate order rows,60,"removed the extra copy, kept one"
+orders,same order_id with different details,0,kept the first row (none found)
+orders,order_time not a valid date,0,row removed (none found)
+orders,order date outside 1 Sep - 29 Nov 2026,0,row removed (none found)
+orders,area missing,120,"kept the order, area set to 'Unknown'"
+orders,discount bigger than order value,15,"all caused by negative order values, fixed in the next step"
+orders,negative order value,15,sign flipped to positive (discount matches the positive value)
+orders,order value of zero,0,row removed (none found)
+orders,delivery time zero or negative,4,"kept the order, delivery time set to missing"
+orders,cancelled order with a delivery time,0,"time removed (none found, cancelled rows are already blank)"
+sessions,sessions: invalid date,0,row removed (none found)
+sessions,sessions: same day and platform twice,0,kept the first row (none found)
+sessions,sessions: missing days,0,"checked, none missing (90 days x 2 platforms)"
+sessions,sessions: a funnel step bigger than the step before,0,"checked, none found"
